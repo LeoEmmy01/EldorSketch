@@ -2,29 +2,22 @@ import 'package:get/get.dart';
 import '../models/design_project.dart';
 import '../services/design_service.dart';
 
-/// In-memory store for the prototype. Replace internals with local DB / API.
 class ProjectRepository {
+  ProjectRepository(this._service);
+
+  final DesignService _service;
   final projects = <DesignProject>[].obs;
+  final loading = false.obs;
 
-  ProjectRepository() {
-    _seed('Oak & Ivory Living', 'Living Room', 'Japandi', 'Calm', 3);
-    _seed('Quiet Bedroom', 'Bedroom', 'Scandinavian', 'Bright', 6);
-    _seed('Forest Study', 'Office', 'Luxury', 'Elegant', 10);
-  }
+  bool get supportsLocalProjectActions => _service.supportsLocalProjectActions;
 
-  void _seed(String name, String room, String style, String mood, int daysAgo) {
-    final s = MockDesignService.sceneForStyle(style);
-    projects.add(DesignProject(
-      id: 'seed-${projects.length}',
-      name: name,
-      createdAt: DateTime.now().subtract(Duration(days: daysAgo)),
-      roomType: room,
-      style: style,
-      mood: mood,
-      prompt: 'Sample project',
-      baseline: s,
-      scene: s,
-    ));
+  Future<void> load() async {
+    loading.value = true;
+    try {
+      projects.assignAll(await _service.listProjects());
+    } finally {
+      loading.value = false;
+    }
   }
 
   void add(DesignProject p) => projects.insert(0, p);

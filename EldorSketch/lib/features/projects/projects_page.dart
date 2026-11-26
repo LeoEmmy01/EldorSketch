@@ -20,12 +20,19 @@ class ProjectsPage extends StatelessWidget {
         scrolledUnderElevation: 0,
       ),
       body: Obx(() {
-        final list = [...repo.projects]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        if (repo.loading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final list = [...repo.projects]
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         if (list.isEmpty) return const Center(child: Text('No projects yet.'));
         return GridView.builder(
           padding: const EdgeInsets.all(20),
           gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 340, mainAxisSpacing: 16, crossAxisSpacing: 16, childAspectRatio: 1.2),
+              maxCrossAxisExtent: 340,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 16,
+              childAspectRatio: 1.2),
           itemCount: list.length,
           itemBuilder: (_, i) => _ProjectCard(list[i]),
         );
@@ -47,7 +54,9 @@ class _ProjectCard extends StatelessWidget {
         title: const Text('Rename project'),
         content: TextField(controller: ctl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           TextButton(
               onPressed: () {
                 if (ctl.text.trim().isNotEmpty) repo.rename(p, ctl.text.trim());
@@ -67,7 +76,8 @@ class _ProjectCard extends StatelessWidget {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18), side: const BorderSide(color: AppColors.border)),
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.border)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
@@ -84,7 +94,11 @@ class _ProjectCard extends StatelessWidget {
                   child: SizedBox(
                       width: 320,
                       height: 200,
-                      child: IgnorePointer(child: SceneView(snapshot: p.scene))),
+                      child: IgnorePointer(
+                        child: p.originalImage == null
+                            ? SceneView(snapshot: p.scene)
+                            : Image.memory(p.originalImage!, fit: BoxFit.cover),
+                      )),
                 ),
               ),
             ),
@@ -93,37 +107,43 @@ class _ProjectCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
             child: Row(children: [
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text('${p.style} · ${p.roomType}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${p.style} · ${p.roomType}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.muted)),
+                    ]),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'More',
-                onSelected: (v) {
-                  switch (v) {
-                    case 'rename':
-                      _rename(context);
-                    case 'duplicate':
-                      repo.duplicate(p);
-                    case 'export':
-                      showExportDialog(context);
-                    case 'delete':
-                      if (ws.project.value?.id == p.id) ws.project.value = null;
-                      repo.remove(p);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Rename')),
-                  PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                  PopupMenuItem(value: 'export', child: Text('Export')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
-              ),
+              if (repo.supportsLocalProjectActions)
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'rename':
+                        _rename(context);
+                      case 'duplicate':
+                        repo.duplicate(p);
+                      case 'export':
+                        showExportDialog(context);
+                      case 'delete':
+                        if (ws.project.value?.id == p.id) {
+                          ws.project.value = null;
+                        }
+                        repo.remove(p);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'rename', child: Text('Rename')),
+                    PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                    PopupMenuItem(value: 'export', child: Text('Export')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
             ]),
           ),
         ]),

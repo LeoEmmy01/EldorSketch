@@ -13,7 +13,7 @@ class AppTheme {
   static const double radius = 14;
 
   static ThemeData get light {
-    final scheme = ColorScheme.light(
+    const scheme = ColorScheme.light(
       primary: AppColors.forest,
       onPrimary: AppColors.ivory,
       secondary: AppColors.sage,
@@ -24,7 +24,8 @@ class AppTheme {
       outline: AppColors.border,
     );
     OutlineInputBorder b(Color c) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(radius), borderSide: BorderSide(color: c));
+        borderRadius: BorderRadius.circular(radius),
+        borderSide: BorderSide(color: c));
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,

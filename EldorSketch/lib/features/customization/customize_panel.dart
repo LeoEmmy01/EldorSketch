@@ -28,11 +28,14 @@ class CustomizePanel extends StatelessWidget {
       Widget group(String title, Widget child, {bool regen = false}) =>
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
               if (regen)
                 Container(
                   margin: const EdgeInsets.only(left: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                       border: Border.all(color: AppColors.border),
                       borderRadius: BorderRadius.circular(10)),
@@ -56,46 +59,65 @@ class CustomizePanel extends StatelessWidget {
             Expanded(
                 child: Text('$title, linked to ${paletteNames[i]}',
                     style: const TextStyle(fontSize: 13))),
-            TextButton(onPressed: () => pickPaletteColor(context, i), child: const Text('Edit')),
+            TextButton(
+                onPressed: () => pickPaletteColor(context, i),
+                child: const Text('Edit')),
           ]);
 
       Widget chips(String key, List<String> opts) => OptionChips(
-          options: opts, selected: s.options[key] ?? opts.first, onSelected: (v) => c.setOption(key, v));
+          options: opts,
+          selected: s.options[key] ?? opts.first,
+          onSelected: (v) => c.setOption(key, v));
 
       Widget controls() {
         switch (sel) {
           case 'wall':
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              linked(0, 'Wall color'),
-              const SizedBox(height: 16),
-              group('Finish', chips('wallFinish', ['Matte', 'Satin', 'Limewash']), regen: true),
-            ]);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  linked(0, 'Wall color'),
+                  const SizedBox(height: 16),
+                  group('Finish',
+                      chips('wallFinish', ['Matte', 'Satin', 'Limewash']),
+                      regen: true),
+                ]);
           case 'sofa':
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              linked(1, 'Upholstery color'),
-              const SizedBox(height: 16),
-              group('Material', chips('sofaMaterial', ['Linen', 'Velvet', 'Boucle', 'Leather']),
-                  regen: true),
-            ]);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  linked(1, 'Upholstery color'),
+                  const SizedBox(height: 16),
+                  group(
+                      'Material',
+                      chips('sofaMaterial',
+                          ['Linen', 'Velvet', 'Boucle', 'Leather']),
+                      regen: true),
+                ]);
           case 'floor':
-            return group('Flooring type', chips('floor', ['Oak', 'Walnut', 'Pale ash', 'Concrete']));
+            return group('Flooring type',
+                chips('floor', ['Oak', 'Walnut', 'Pale ash', 'Concrete']));
           case 'lighting':
             return group(
                 'Lighting warmth',
                 Row(children: [
                   const Text('Cool', style: TextStyle(fontSize: 12)),
-                  Expanded(child: Slider(value: s.warmth, onChanged: c.setWarmth)),
+                  Expanded(
+                      child: Slider(value: s.warmth, onChanged: c.setWarmth)),
                   const Text('Warm', style: TextStyle(fontSize: 12)),
                 ]));
           case 'curtain':
-            return group('Curtain material', chips('curtain', ['Sheer', 'Linen', 'Velvet']));
+            return group('Curtain material',
+                chips('curtain', ['Sheer', 'Linen', 'Velvet']));
           case 'decor':
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              linked(2, 'Cushions and lampshade'),
-              const SizedBox(height: 16),
-              group('Decor style', chips('decorStyle', ['Minimal', 'Layered', 'Botanical']),
-                  regen: true),
-            ]);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  linked(2, 'Cushions and lampshade'),
+                  const SizedBox(height: 16),
+                  group('Decor style',
+                      chips('decorStyle', ['Minimal', 'Layered', 'Botanical']),
+                      regen: true),
+                ]);
           default:
             return const Text('Tap an item in the room, or choose one above.',
                 style: TextStyle(fontSize: 13, color: AppColors.muted));
@@ -103,28 +125,42 @@ class CustomizePanel extends StatelessWidget {
       }
 
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Customize', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const Text('Customize',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
         OptionChips(
           options: _labels.values.toList(),
           selected: sel == null ? '' : _labels[sel]!,
-          onSelected: (l) => c.select(_labels.entries.firstWhere((e) => e.value == l).key),
+          onSelected: (l) =>
+              c.select(_labels.entries.firstWhere((e) => e.value == l).key),
         ),
         const SizedBox(height: 16),
         controls(),
+        if (c.project.value?.isDemo == false) ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Material and lighting adjustments are local previews; the API does not save these settings.',
+            style: TextStyle(fontSize: 11, color: AppColors.muted),
+          ),
+        ],
         if (pending.isNotEmpty) ...[
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: AppColors.sage, borderRadius: BorderRadius.circular(AppTheme.radius)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                color: AppColors.sage,
+                borderRadius: BorderRadius.circular(AppTheme.radius)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                   '${pending.length} change${pending.length > 1 ? 's' : ''} cannot be previewed here. '
                   'They take effect when the room is regenerated.',
                   style: const TextStyle(fontSize: 12)),
               const SizedBox(height: 8),
-              TintedButton(label: 'Regenerate', icon: Icons.auto_awesome_outlined, onPressed: c.regenerate),
+              TintedButton(
+                  label: 'Regenerate',
+                  icon: Icons.auto_awesome_outlined,
+                  onPressed: c.regenerate),
             ]),
           ),
         ],

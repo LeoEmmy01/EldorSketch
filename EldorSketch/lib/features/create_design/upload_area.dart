@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +36,8 @@ class _UploadAreaState extends State<UploadArea> {
       decoration: BoxDecoration(
         color: dragging ? AppColors.sage : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: dragging ? AppColors.forest : AppColors.border),
+        border:
+            Border.all(color: dragging ? AppColors.forest : AppColors.border),
       ),
       child: has
           ? Stack(fit: StackFit.expand, children: [
@@ -50,9 +50,15 @@ class _UploadAreaState extends State<UploadArea> {
                 right: 10,
                 bottom: 10,
                 child: Row(children: [
-                  TintedButton(label: 'Replace', icon: Icons.swap_horiz, onPressed: widget.onBrowse),
+                  TintedButton(
+                      label: 'Replace',
+                      icon: Icons.swap_horiz,
+                      onPressed: widget.onBrowse),
                   const SizedBox(width: 8),
-                  TintedButton(label: 'Remove', icon: Icons.close, onPressed: widget.onRemove),
+                  TintedButton(
+                      label: 'Remove',
+                      icon: Icons.close,
+                      onPressed: widget.onRemove),
                 ]),
               ),
             ])
@@ -65,7 +71,8 @@ class _UploadAreaState extends State<UploadArea> {
                   SizedBox(height: 8),
                   Text('Drag and drop a room photo',
                       style: TextStyle(fontWeight: FontWeight.w600)),
-                  Text('or browse files', style: TextStyle(color: AppColors.muted)),
+                  Text('or browse files',
+                      style: TextStyle(color: AppColors.muted)),
                   SizedBox(height: 8),
                   Text('JPG, PNG or WebP, up to 10 MB',
                       style: TextStyle(fontSize: 12, color: AppColors.muted)),

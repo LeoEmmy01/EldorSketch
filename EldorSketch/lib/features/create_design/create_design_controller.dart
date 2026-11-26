@@ -3,19 +3,44 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../data/models/generation.dart';
+import '../../data/services/eldor_api.dart';
 import '../workspace/workspace_controller.dart';
 
-const roomTypes = ['Living Room', 'Bedroom', 'Kitchen', 'Office', 'Bathroom', 'Other'];
-const designStyles = ['Modern', 'Scandinavian', 'Japandi', 'Boho', 'Minimalist', 'Industrial', 'Luxury'];
+const roomTypes = [
+  'Living Room',
+  'Bedroom',
+  'Kitchen',
+  'Office',
+  'Bathroom',
+  'Other'
+];
+const designStyles = [
+  'Modern',
+  'Scandinavian',
+  'Japandi',
+  'Boho',
+  'Minimalist',
+  'Industrial',
+  'Luxury'
+];
 const moods = ['Calm', 'Warm', 'Bright', 'Elegant', 'Contemporary'];
 const budgets = ['Any', 'Under \$5k', '\$5k to \$15k', '\$15k+'];
 const furnishings = ['Keep existing', 'Replace some', 'Start fresh'];
 const promptHint =
     'Describe your ideal room. For example, create a warm Japandi living room with natural oak furniture, soft ivory walls, linen upholstery and gentle ambient lighting.';
 const promptSuggestions = <(String, String)>[
-  ('Warm Japandi', 'A warm Japandi living room with natural oak furniture, soft ivory walls, linen upholstery and gentle ambient lighting.'),
-  ('Bright Scandinavian', 'A bright Scandinavian bedroom with pale ash flooring, white linen bedding and a single warm accent.'),
-  ('Elegant study', 'An elegant home office in deep forest green with walnut details and warm brass lighting.'),
+  (
+    'Warm Japandi',
+    'A warm Japandi living room with natural oak furniture, soft ivory walls, linen upholstery and gentle ambient lighting.'
+  ),
+  (
+    'Bright Scandinavian',
+    'A bright Scandinavian bedroom with pale ash flooring, white linen bedding and a single warm accent.'
+  ),
+  (
+    'Elegant study',
+    'An elegant home office in deep forest green with walnut details and warm brass lighting.'
+  ),
 ];
 
 class CreateDesignController extends GetxController {
@@ -38,14 +63,15 @@ class CreateDesignController extends GetxController {
   }
 
   Future<void> pickImage() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
-    final f = res?.files.single;
-    if (f?.bytes == null) return;
-    setImage(f!.bytes!, f.name);
+    final f = await FilePicker.pickFile(type: FileType.image);
+    if (f == null) return;
+    final bytes = await f.readAsBytes();
+    setImage(bytes, f.name);
   }
 
   void setImage(Uint8List bytes, String name) {
-    final ok = RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(name);
+    final ok =
+        RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(name);
     if (!ok) {
       error.value = 'Please choose a JPG, PNG or WebP image.';
       return;
@@ -68,11 +94,13 @@ class CreateDesignController extends GetxController {
     error.value = null;
     final text = prompt.text.trim();
     if (mode.value == 'plan') {
-      error.value = 'Floor plan uploads are coming soon. Choose Photo or Describe.';
+      error.value =
+          'Floor plan uploads are coming soon. Choose Photo or Describe.';
       return;
     }
-    if (mode.value == 'upload' && imageBytes.value == null && text.isEmpty) {
-      error.value = 'Add a room photo, or switch to Describe and write a short prompt.';
+    if (imageBytes.value == null) {
+      error.value =
+          'The API needs a room photo to create a project. Add a photo before continuing.';
       return;
     }
     if (mode.value == 'describe' && text.isEmpty) {
@@ -89,10 +117,13 @@ class CreateDesignController extends GetxController {
         budget: budget.value,
         furnishing: furnishing.value,
         image: mode.value == 'upload' ? imageBytes.value : null,
+        imageName: imageName.value ?? 'room.jpg',
       ));
       Get.back();
+    } on PaymentRequiredException {
+      rethrow;
     } catch (e) {
-      error.value = 'We could not generate the design. Check your connection and try again.';
+      error.value = apiErrorMessage(e);
     }
   }
 }

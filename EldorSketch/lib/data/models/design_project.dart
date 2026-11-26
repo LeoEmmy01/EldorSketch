@@ -13,6 +13,7 @@ class DesignProject {
     required this.baseline,
     required this.scene,
     this.originalImage,
+    this.renderedImage,
     this.isDemo = true,
     List<SceneSnapshot>? versions,
   })  : rendered = scene,
@@ -23,6 +24,7 @@ class DesignProject {
   final DateTime createdAt;
   final String roomType, style, mood, prompt;
   final Uint8List? originalImage;
+  final Uint8List? renderedImage;
   final SceneSnapshot baseline; // first generated version, used by Before/After
   SceneSnapshot scene; // saved, applied state (includes the 3-color palette)
   SceneSnapshot rendered; // what the last render actually reflects
@@ -40,6 +42,7 @@ class DesignProject {
         baseline: baseline,
         scene: scene,
         originalImage: originalImage,
+        renderedImage: renderedImage,
         isDemo: isDemo,
         versions: List.of(versions),
       );

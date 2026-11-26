@@ -11,16 +11,29 @@ class GenerationRequest {
     required this.budget,
     required this.furnishing,
     this.image,
+    this.imageName = 'room.jpg',
   });
   final String mode, prompt, roomType, style, mood, budget, furnishing;
   final Uint8List? image;
+  final String imageName;
 }
 
 class GenerationResult {
   const GenerationResult(
-      {required this.scene, required this.isDemo, this.message, this.imageUrl});
+      {required this.scene,
+      required this.isDemo,
+      this.message,
+      this.imageUrl,
+      this.projectId,
+      this.projectName,
+      this.originalImage,
+      this.renderedImage});
   final SceneSnapshot scene;
   final bool isDemo;
   final String? message;
   final String? imageUrl;
+  final String? projectId;
+  final String? projectName;
+  final Uint8List? originalImage;
+  final Uint8List? renderedImage;
 }

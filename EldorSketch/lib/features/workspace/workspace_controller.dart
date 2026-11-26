@@ -5,6 +5,7 @@ import '../../data/models/generation.dart';
 import '../../data/models/scene_snapshot.dart';
 import '../../data/repositories/project_repository.dart';
 import '../../data/services/design_service.dart';
+import '../../data/services/eldor_api.dart';
 
 const regenKeys = ['wallFinish', 'sofaMaterial', 'decorStyle'];
 
@@ -30,8 +31,10 @@ class WorkspaceController extends GetxController {
   /// Options the demo scene cannot render; they need a real regeneration.
   List<String> get pendingRegen {
     final p = project.value;
-    if (p == null) return const [];
-    return regenKeys.where((k) => scene.value.options[k] != p.rendered.options[k]).toList();
+    if (p == null || !service.supportsRegeneration) return const [];
+    return regenKeys
+        .where((k) => scene.value.options[k] != p.rendered.options[k])
+        .toList();
   }
 
   @override
@@ -67,35 +70,82 @@ class WorkspaceController extends GetxController {
     scene.value = scene.value.copyWith(palette: p);
   }
 
-  void setOption(String k, String v) =>
-      scene.value = scene.value.copyWith(options: {...scene.value.options, k: v});
+  void setOption(String k, String v) => scene.value =
+      scene.value.copyWith(options: {...scene.value.options, k: v});
 
   void setWarmth(double v) => scene.value = scene.value.copyWith(warmth: v);
 
-  void apply() {
+  Future<void> apply() async {
     if (!dirty) return;
+    final p = project.value;
+    if (p != null) {
+      try {
+        await service.updatePalette(p, scene.value);
+      } catch (e) {
+        Get.snackbar('Could not save changes', apiErrorMessage(e),
+            snackPosition: SnackPosition.BOTTOM,
+            maxWidth: 420,
+            margin: const EdgeInsets.all(16));
+        return;
+      }
+    }
     undoStack.add(applied.value);
     redoStack.clear();
     applied.value = scene.value;
     project.value?.versions.add(scene.value);
     _persist();
+    if (p != null && !p.isDemo) {
+      Get.snackbar(
+        'Palette saved',
+        'Material and lighting adjustments are previews only; the API currently saves palette colors.',
+        snackPosition: SnackPosition.BOTTOM,
+        maxWidth: 420,
+        margin: const EdgeInsets.all(16),
+      );
+    }
   }
 
   void reset() => scene.value = applied.value;
 
-  void undo() {
+  Future<void> undo() async {
     if (undoStack.isEmpty) return;
-    redoStack.add(applied.value);
     final s = undoStack.removeLast();
+    final p = project.value;
+    if (p != null) {
+      try {
+        await service.updatePalette(p, s);
+      } catch (e) {
+        undoStack.add(s);
+        Get.snackbar('Could not save changes', apiErrorMessage(e),
+            snackPosition: SnackPosition.BOTTOM,
+            maxWidth: 420,
+            margin: const EdgeInsets.all(16));
+        return;
+      }
+    }
+    redoStack.add(applied.value);
     applied.value = s;
     scene.value = s;
     _persist();
   }
 
-  void redo() {
+  Future<void> redo() async {
     if (redoStack.isEmpty) return;
-    undoStack.add(applied.value);
     final s = redoStack.removeLast();
+    final p = project.value;
+    if (p != null) {
+      try {
+        await service.updatePalette(p, s);
+      } catch (e) {
+        redoStack.add(s);
+        Get.snackbar('Could not save changes', apiErrorMessage(e),
+            snackPosition: SnackPosition.BOTTOM,
+            maxWidth: 420,
+            margin: const EdgeInsets.all(16));
+        return;
+      }
+    }
+    undoStack.add(applied.value);
     applied.value = s;
     scene.value = s;
     _persist();
@@ -121,10 +171,11 @@ class WorkspaceController extends GetxController {
     generating.value = true;
     progress.value = 0;
     try {
-      final res = await service.generate(req, onProgress: (v) => progress.value = v);
+      final res =
+          await service.generate(req, onProgress: (v) => progress.value = v);
       final p = DesignProject(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: '${req.style} ${req.roomType}',
+        id: res.projectId ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        name: res.projectName ?? '${req.style} ${req.roomType}',
         createdAt: DateTime.now(),
         roomType: req.roomType,
         style: req.style,
@@ -132,7 +183,8 @@ class WorkspaceController extends GetxController {
         prompt: req.prompt,
         baseline: res.scene,
         scene: res.scene,
-        originalImage: req.image,
+        originalImage: res.originalImage ?? req.image,
+        renderedImage: res.renderedImage,
         isDemo: res.isDemo,
       );
       repo.add(p);
@@ -151,10 +203,14 @@ class WorkspaceController extends GetxController {
       p.rendered = scene.value;
       scene.refresh();
       Get.snackbar('Regeneration', r.message ?? 'Updated.',
-          snackPosition: SnackPosition.BOTTOM, maxWidth: 420, margin: const EdgeInsets.all(16));
+          snackPosition: SnackPosition.BOTTOM,
+          maxWidth: 420,
+          margin: const EdgeInsets.all(16));
     } catch (e) {
-      Get.snackbar('Regeneration failed', 'Please try again.',
-          snackPosition: SnackPosition.BOTTOM, maxWidth: 420, margin: const EdgeInsets.all(16));
+      Get.snackbar('Regeneration unavailable', apiErrorMessage(e),
+          snackPosition: SnackPosition.BOTTOM,
+          maxWidth: 420,
+          margin: const EdgeInsets.all(16));
     } finally {
       generating.value = false;
     }
