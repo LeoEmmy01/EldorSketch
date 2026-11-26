@@ -13,7 +13,8 @@
         "flutter",
         "flutter_colorpicker",
         "flutter_secure_storage",
-        "get"
+        "get",
+        "url_launcher"
       ],
       "devDependencies": [
         "flutter_lints",
@@ -46,6 +47,20 @@
       ]
     },
     {
+      "name": "url_launcher",
+      "version": "6.3.3",
+      "dependencies": [
+        "flutter",
+        "url_launcher_android",
+        "url_launcher_ios",
+        "url_launcher_linux",
+        "url_launcher_macos",
+        "url_launcher_platform_interface",
+        "url_launcher_web",
+        "url_launcher_windows"
+      ]
+    },
+    {
       "name": "flutter_colorpicker",
       "version": "1.1.0",
       "dependencies": [
@@ -66,7 +81,7 @@
     },
     {
       "name": "file_picker",
-      "version": "13.3.3",
+      "version": "13.4.1",
       "dependencies": [
         "android_file_picker",
         "cross_file",
@@ -214,6 +229,69 @@
       ]
     },
     {
+      "name": "url_launcher_windows",
+      "version": "3.1.6",
+      "dependencies": [
+        "flutter",
+        "meta",
+        "url_launcher_platform_interface"
+      ]
+    },
+    {
+      "name": "url_launcher_web",
+      "version": "2.4.3",
+      "dependencies": [
+        "flutter",
+        "flutter_web_plugins",
+        "url_launcher_platform_interface",
+        "web"
+      ]
+    },
+    {
+      "name": "url_launcher_platform_interface",
+      "version": "2.3.2",
+      "dependencies": [
+        "flutter",
+        "plugin_platform_interface"
+      ]
+    },
+    {
+      "name": "url_launcher_macos",
+      "version": "3.2.6",
+      "dependencies": [
+        "flutter",
+        "meta",
+        "url_launcher_platform_interface"
+      ]
+    },
+    {
+      "name": "url_launcher_linux",
+      "version": "3.2.3",
+      "dependencies": [
+        "flutter",
+        "meta",
+        "url_launcher_platform_interface"
+      ]
+    },
+    {
+      "name": "url_launcher_ios",
+      "version": "6.4.2",
+      "dependencies": [
+        "flutter",
+        "meta",
+        "url_launcher_platform_interface"
+      ]
+    },
+    {
+      "name": "url_launcher_android",
+      "version": "6.3.35",
+      "dependencies": [
+        "flutter",
+        "meta",
+        "url_launcher_platform_interface"
+      ]
+    },
+    {
       "name": "universal_platform",
       "version": "1.1.0",
       "dependencies": []
@@ -250,7 +328,7 @@
     },
     {
       "name": "file_picker_web",
-      "version": "4.2.1",
+      "version": "4.2.2",
       "dependencies": [
         "cross_file",
         "file_picker_platform_interface",
@@ -276,7 +354,7 @@
     },
     {
       "name": "file_picker_linux",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "dependencies": [
         "cross_file",
         "dbus",
@@ -287,7 +365,7 @@
     },
     {
       "name": "file_picker_darwin",
-      "version": "2.5.1",
+      "version": "2.5.2",
       "dependencies": [
         "cross_file",
         "file_picker_platform_interface",
@@ -297,7 +375,7 @@
     },
     {
       "name": "android_file_picker",
-      "version": "2.1.6",
+      "version": "2.2.1",
       "dependencies": [
         "cross_file",
         "file_picker_platform_interface",
@@ -307,7 +385,7 @@
     },
     {
       "name": "file_picker_platform_interface",
-      "version": "4.2.0",
+      "version": "4.3.0",
       "dependencies": [
         "cross_file",
         "flutter",
@@ -462,6 +540,13 @@
       ]
     },
     {
+      "name": "plugin_platform_interface",
+      "version": "2.1.8",
+      "dependencies": [
+        "meta"
+      ]
+    },
+    {
       "name": "xml",
       "version": "7.1.0",
       "dependencies": [
@@ -487,13 +572,6 @@
       "dependencies": [
         "ffi",
         "ffi_leak_tracker",
-        "meta"
-      ]
-    },
-    {
-      "name": "plugin_platform_interface",
-      "version": "2.1.8",
-      "dependencies": [
         "meta"
       ]
     },
@@ -616,7 +694,7 @@
     },
     {
       "name": "jni_flutter",
-      "version": "1.0.4+1",
+      "version": "1.1.0",
       "dependencies": [
         "flutter",
         "jni"
@@ -624,7 +702,7 @@
     },
     {
       "name": "jni",
-      "version": "1.1.2",
+      "version": "1.2.1",
       "dependencies": [
         "args",
         "collection",

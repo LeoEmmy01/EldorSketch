@@ -338,6 +338,7 @@ class _AuthSheet extends StatefulWidget {
 
 class _AuthSheetState extends State<_AuthSheet> {
   final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isRegistering = false;
@@ -346,6 +347,7 @@ class _AuthSheetState extends State<_AuthSheet> {
 
   @override
   void dispose() {
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -359,7 +361,11 @@ class _AuthSheetState extends State<_AuthSheet> {
     final password = _passwordController.text;
     try {
       if (_isRegistering) {
-        await api.register(email, password);
+        await api.register(
+          email,
+          password,
+          username: _usernameController.text.trim(),
+        );
         if (mounted) setState(() => _isRegistering = false);
       }
       await api.login(email, password);
@@ -497,6 +503,28 @@ class _AuthSheetState extends State<_AuthSheet> {
                         const TextStyle(color: AppColors.muted, fontSize: 14),
                   ),
                   const SizedBox(height: 24),
+                  if (_isRegistering) ...[
+                    TextFormField(
+                      controller: _usernameController,
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        hintText: 'How should we address you?',
+                        prefixIcon: Icon(Icons.person_outline),
+                      ),
+                      validator: (value) {
+                        if (!_isRegistering) return null;
+                        final username = value?.trim() ?? '';
+                        if (username.isEmpty) return 'Enter a username.';
+                        if (username.length > 80) {
+                          return 'Use 80 characters or fewer.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,

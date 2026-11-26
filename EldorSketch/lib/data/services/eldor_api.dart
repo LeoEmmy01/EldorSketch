@@ -56,10 +56,19 @@ class EldorApi {
     _accessToken = await _storage.read(key: 'eldor_access_token');
   }
 
-  Future<void> register(String email, String password) async {
+  Future<void> register(
+    String email,
+    String password, {
+    String? username,
+  }) async {
     await _dio.post<void>(
       '/api/v1/auth/register',
-      data: {'email': email, 'password': password},
+      data: {
+        'email': email,
+        'password': password,
+        if (username != null && username.trim().isNotEmpty)
+          'username': username.trim(),
+      },
     );
   }
 
@@ -100,6 +109,43 @@ class EldorApi {
     );
   }
 
+  Future<Uri> createUpgradeCheckout() async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/api/v1/payments/flutterwave/checkout',
+      );
+      final checkoutUrl = response.data?['checkout_url'] as String?;
+      final uri = checkoutUrl == null ? null : Uri.tryParse(checkoutUrl);
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != 'checkout.flutterwave.com') {
+        throw const ApiException(
+          'The server returned an invalid Flutterwave checkout link.',
+        );
+      }
+      return uri;
+    } on DioException catch (error) {
+      throw ApiException(apiErrorMessage(error));
+    }
+  }
+
+  Future<bool> hasActiveSubscription() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/v1/payments/status',
+      );
+      final isPaid = response.data?['is_paid'];
+      if (isPaid is! bool) {
+        throw const ApiException(
+          'The server returned an invalid subscription status.',
+        );
+      }
+      return isPaid;
+    } on DioException catch (error) {
+      throw ApiException(apiErrorMessage(error));
+    }
+  }
+
   Future<List<DesignProject>> listProjects() async {
     final response = await _dio.get<List<dynamic>>('/api/v1/projects');
     final projects = <DesignProject>[];
@@ -127,35 +173,49 @@ class EldorApi {
   Future<GenerationResult> generate(GenerationRequest request,
       {void Function(double)? onProgress}) async {
     try {
-      final image = request.image;
-      if (image == null) {
+      final accessResponse = await _dio.get<Map<String, dynamic>>(
+        '/api/v2/generations/access',
+      );
+      final allowed = accessResponse.data?['allowed'];
+      if (allowed is! bool) {
         throw const ApiException(
-          'The API requires a room photo. Add a photo before generating a design.',
+          'The server returned an invalid generation-access status.',
+        );
+      }
+      if (!allowed) {
+        throw const PaymentRequiredException(
+          'Your free designs are used. Upgrade to keep creating.',
         );
       }
 
-      final upload = await _dio.post<Map<String, dynamic>>(
-        '/api/v1/upload',
-        data: FormData.fromMap({
-          'file': MultipartFile.fromBytes(
-            image,
-            filename: _safeImageName(request.imageName),
-          ),
-        }),
-        onSendProgress: (sent, total) {
-          if (total > 0) onProgress?.call(sent / total * 0.2);
-        },
-      );
-      final filename = upload.data?['filename'] as String?;
-      if (filename == null || filename.isEmpty) {
-        throw const ApiException('The server did not return an uploaded file.');
+      final image = request.image;
+      String? filename;
+      if (image != null) {
+        final upload = await _dio.post<Map<String, dynamic>>(
+          '/api/v1/upload',
+          data: FormData.fromMap({
+            'file': MultipartFile.fromBytes(
+              image,
+              filename: _safeImageName(request.imageName),
+            ),
+          }),
+          onSendProgress: (sent, total) {
+            if (total > 0) onProgress?.call(sent / total * 0.2);
+          },
+        );
+        filename = upload.data?['filename'] as String?;
+        if (filename == null || filename.isEmpty) {
+          throw const ApiException(
+            'The server did not return an uploaded file.',
+          );
+        }
       }
 
       final projectResponse = await _dio.post<Map<String, dynamic>>(
         '/api/v1/projects',
         data: {
           'title': '${request.style} ${request.roomType}',
-          'image_filename': filename,
+          if (filename != null) 'image_filename': filename,
           'room_type': request.roomType,
           'style': request.style,
           'primary_color': '#EDE6D8',
@@ -220,14 +280,21 @@ class EldorApi {
     const deadline = Duration(minutes: 5);
     final started = DateTime.now();
     while (DateTime.now().difference(started) < deadline) {
-      await Future<void>.delayed(const Duration(seconds: 2));
+      final elapsedDuration = DateTime.now().difference(started);
+      await Future<void>.delayed(
+        elapsedDuration < const Duration(seconds: 10)
+            ? const Duration(seconds: 1)
+            : const Duration(seconds: 2),
+      );
       final response = await _dio.get<Map<String, dynamic>>(
         '/api/v2/generations/${Uri.encodeComponent(jobId)}',
       );
       final data = response.data;
       final status = (data?['status'] as String? ?? '').toLowerCase();
-      final elapsed = DateTime.now().difference(started).inSeconds;
-      onProgress?.call((0.2 + elapsed / 300 * 0.7).clamp(0.2, 0.9).toDouble());
+      final elapsedSeconds = DateTime.now().difference(started).inSeconds;
+      onProgress?.call(
+        (0.2 + elapsedSeconds / 300 * 0.7).clamp(0.2, 0.9).toDouble(),
+      );
 
       if (status == 'completed' ||
           status == 'complete' ||

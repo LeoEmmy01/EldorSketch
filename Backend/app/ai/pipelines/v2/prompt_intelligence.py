@@ -19,8 +19,9 @@ class PromptIntelligence:
                     "role": "system",
                     "content": (
                         "Create a concise, detailed image-generation prompt for an "
-                        "interior redesign. Preserve the user's requested changes and "
-                        "the room's existing layout. Return only the final prompt."
+                        "interior design. Preserve an existing room layout when room "
+                        "analysis provides one; otherwise create a coherent new room "
+                        "based on the user's preferences. Return only the final prompt."
                     ),
                 },
                 {
@@ -37,7 +38,10 @@ class PromptIntelligence:
         response = await post_json(
             v2_settings.groq_api_url,
             request,
-            {"Authorization": f"Bearer {v2_settings.groq_token}"},
+            {
+                "Authorization": f"Bearer {v2_settings.groq_token}",
+                "User-Agent": "EldorSketch/1.0",
+            },
             "Groq prompt refinement",
         )
         try:

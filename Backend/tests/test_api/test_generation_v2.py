@@ -7,6 +7,7 @@ from PIL import Image
 
 from app.ai.pipelines.v2 import pipeline as pipeline_module
 from app.ai.pipelines.v2 import openrouter_image_generation
+from app.ai.pipelines.v2 import prompt_intelligence
 from app.ai.pipelines.v2.config import AIPipelineV2Settings
 from app.ai.pipelines.v2.pipeline import AIPipelineV2
 from app.core.config import settings
@@ -59,6 +60,8 @@ def test_v2_stage_tokens_use_render_environment_names(monkeypatch):
     monkeypatch.setenv("Groq_TOKEN", "groq-token")
     monkeypatch.setenv("Gemini_TOKEN", "gemini-token")
     monkeypatch.setenv("OpenRouter_TOKEN", "openrouter-token")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-3.8-flash")
     monkeypatch.setenv(
         "OPENROUTER_IMAGE_MODEL", "recraft/recraft-v4.1-flash-v2:free"
     )
@@ -72,7 +75,36 @@ def test_v2_stage_tokens_use_render_environment_names(monkeypatch):
         "gemini-token",
         "openrouter-token",
     ]
+    assert config.groq_model == "openai/gpt-oss-20b"
+    assert config.gemini_model == "gemini-3.8-flash"
     assert config.openrouter_image_model == "recraft/recraft-v4.1-flash-v2:free"
+
+
+def test_groq_prompt_refinement_identifies_application(monkeypatch):
+    settings = prompt_intelligence.v2_settings
+    monkeypatch.setattr(settings, "groq_token", "groq-secret")
+    captured = {}
+
+    async def fake_post_json(url, payload, headers, stage):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["stage"] = stage
+        return {"choices": [{"message": {"content": "Refined prompt"}}]}
+
+    monkeypatch.setattr(prompt_intelligence, "post_json", fake_post_json)
+    result = asyncio.run(
+        prompt_intelligence.PromptIntelligence().enhance(
+            "Make a cozy living room",
+            {"room_type": "living room"},
+        )
+    )
+
+    assert result == "Refined prompt"
+    assert captured["headers"] == {
+        "Authorization": "Bearer groq-secret",
+        "User-Agent": "EldorSketch/1.0",
+    }
+    assert captured["stage"] == "Groq prompt refinement"
 
 
 def test_openrouter_image_generation_uses_model_without_reference_image(monkeypatch):
@@ -135,18 +167,11 @@ def test_v2_pipeline_calls_separate_stages_in_order(monkeypatch, tmp_path):
             assert prompt == "Warm modern living room"
             return _jpeg_bytes((100, 120, 140))
 
-    class Quality:
-        async def inspect(self, image, room, prompt):
-            calls.append("quality_check")
-            assert image.startswith(b"\x89PNG")
-            return {"passes": True}
-
     monkeypatch.setattr(pipeline_module, "PromptIntelligence", Prompt)
     monkeypatch.setattr(pipeline_module, "RoomUnderstanding", Room)
     monkeypatch.setattr(
         pipeline_module, "OpenRouterImageGeneration", OpenRouterImage
     )
-    monkeypatch.setattr(pipeline_module, "QualityCheck", Quality)
 
     stages = []
     result = asyncio.run(
@@ -163,7 +188,6 @@ def test_v2_pipeline_calls_separate_stages_in_order(monkeypatch, tmp_path):
         "room_understanding",
         "prompt_intelligence",
         "image_generation",
-        "quality_check",
     ]
     assert calls == expected_stages
     assert stages == expected_stages
@@ -172,6 +196,53 @@ def test_v2_pipeline_calls_separate_stages_in_order(monkeypatch, tmp_path):
     assert (
         tmp_path / "storage" / "generations" / "test-user" / output_name
     ).is_file()
+
+
+def test_v2_pipeline_generates_without_a_source_photo(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "LOCAL_STORAGE_PATH", str(tmp_path / "storage"))
+    calls = []
+
+    class Room:
+        async def analyze(self, image):
+            raise AssertionError("Room analysis should be skipped without a photo.")
+
+    class Prompt:
+        async def enhance(self, prompt, room_analysis, negative_prompt):
+            calls.append(room_analysis)
+            assert room_analysis["room_type"] == "Bedroom"
+            assert room_analysis["style"] == "Japandi"
+            return "A new Japandi bedroom"
+
+    class OpenRouterImage:
+        async def generate(self, prompt):
+            assert prompt == "A new Japandi bedroom"
+            return _jpeg_bytes()
+
+    monkeypatch.setattr(pipeline_module, "RoomUnderstanding", Room)
+    monkeypatch.setattr(pipeline_module, "PromptIntelligence", Prompt)
+    monkeypatch.setattr(
+        pipeline_module, "OpenRouterImageGeneration", OpenRouterImage
+    )
+
+    stages = []
+    result = asyncio.run(
+        AIPipelineV2().run(
+            image_path=None,
+            prompt="Create a calm bedroom",
+            user_id="text-only-user",
+            set_stage=stages.append,
+            room_type="Bedroom",
+            style="Japandi",
+        )
+    )
+
+    assert calls[0]["layout"] == "Create a new, practical room layout."
+    assert stages == [
+        "room_understanding",
+        "prompt_intelligence",
+        "image_generation",
+    ]
+    assert result["success"] is True
 
 
 def test_v2_route_is_mounted_and_requires_auth(client):
@@ -205,6 +276,14 @@ def test_free_quota_and_paid_v1_fallback(client, db, monkeypatch):
         assert queued.status_code == 200, queued.text
         assert "V2" in queued.json()["message"]
 
+    exhausted_access = client.get(
+        "/api/v2/generations/access",
+        headers=auth_headers,
+    )
+    assert exhausted_access.status_code == 200
+    assert exhausted_access.json()["allowed"] is False
+    assert exhausted_access.json()["free_generations_remaining"] == 0
+
     exhausted = client.post(
         "/api/v2/generations",
         headers=auth_headers,
@@ -224,6 +303,10 @@ def test_free_quota_and_paid_v1_fallback(client, db, monkeypatch):
     user = db.query(User).filter(User.email == email).first()
     user.is_paid = True
     db.commit()
+    assert client.get(
+        "/api/v2/generations/access",
+        headers=auth_headers,
+    ).json()["allowed"] is True
 
     paid = client.post(
         "/api/v2/generations",

@@ -98,11 +98,6 @@ class CreateDesignController extends GetxController {
           'Floor plan uploads are coming soon. Choose Photo or Describe.';
       return;
     }
-    if (imageBytes.value == null) {
-      error.value =
-          'The API needs a room photo to create a project. Add a photo before continuing.';
-      return;
-    }
     if (mode.value == 'describe' && text.isEmpty) {
       error.value = 'Write a short description of the room you want.';
       return;
@@ -116,7 +111,7 @@ class CreateDesignController extends GetxController {
         mood: mood.value,
         budget: budget.value,
         furnishing: furnishing.value,
-        image: mode.value == 'upload' ? imageBytes.value : null,
+        image: imageBytes.value,
         imageName: imageName.value ?? 'room.jpg',
       ));
       Get.back();
