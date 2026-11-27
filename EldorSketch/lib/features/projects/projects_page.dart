@@ -95,9 +95,12 @@ class _ProjectCard extends StatelessWidget {
                       width: 320,
                       height: 200,
                       child: IgnorePointer(
-                        child: p.originalImage == null
-                            ? SceneView(snapshot: p.scene)
-                            : Image.memory(p.originalImage!, fit: BoxFit.cover),
+                        child: p.renderedImage != null
+                            ? Image.memory(p.renderedImage!, fit: BoxFit.cover)
+                            : p.originalImage == null
+                                ? SceneView(snapshot: p.scene)
+                                : Image.memory(p.originalImage!,
+                                    fit: BoxFit.cover),
                       )),
                 ),
               ),

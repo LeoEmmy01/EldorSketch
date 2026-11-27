@@ -251,14 +251,7 @@ Future<void> _submitWithUpgradePrompt(
     await controller.submit();
   } on PaymentRequiredException {
     if (!context.mounted) return;
-    final upgraded = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _UpgradePrompt(),
-    );
+    final upgraded = await showUpgradePrompt(context);
     if (upgraded != true || !context.mounted) return;
     try {
       await controller.submit();
@@ -268,6 +261,16 @@ Future<void> _submitWithUpgradePrompt(
     }
   }
 }
+
+Future<bool?> showUpgradePrompt(BuildContext context) =>
+    showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _UpgradePrompt(),
+    );
 
 class _UpgradePrompt extends StatefulWidget {
   const _UpgradePrompt();

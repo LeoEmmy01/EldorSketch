@@ -7,7 +7,8 @@ import 'eldor_api.dart';
 abstract class DesignService {
   Future<GenerationResult> generate(GenerationRequest r,
       {void Function(double)? onProgress});
-  Future<GenerationResult> regenerate(DesignProject p, SceneSnapshot target);
+  Future<GenerationResult> regenerate(DesignProject p, SceneSnapshot target,
+      {void Function(double)? onProgress});
   Future<List<DesignProject>> listProjects();
   Future<void> updatePalette(DesignProject p, SceneSnapshot target);
   bool get supportsLocalProjectActions;
@@ -62,9 +63,10 @@ class MockDesignService implements DesignService {
   }
 
   @override
-  Future<GenerationResult> regenerate(
-      DesignProject p, SceneSnapshot target) async {
+  Future<GenerationResult> regenerate(DesignProject p, SceneSnapshot target,
+      {void Function(double)? onProgress}) async {
     await Future.delayed(const Duration(milliseconds: 900));
+    onProgress?.call(1);
     return GenerationResult(
         scene: target,
         isDemo: true,
@@ -85,7 +87,7 @@ class ApiDesignService implements DesignService {
   bool get supportsLocalProjectActions => false;
 
   @override
-  bool get supportsRegeneration => false;
+  bool get supportsRegeneration => true;
 
   ApiDesignService(this._api);
   final EldorApi _api;
@@ -96,10 +98,9 @@ class ApiDesignService implements DesignService {
       _api.generate(r, onProgress: onProgress);
 
   @override
-  Future<GenerationResult> regenerate(DesignProject p, SceneSnapshot target) =>
-      Future.error(const ApiException(
-        'The API does not provide a regeneration endpoint for existing projects.',
-      ));
+  Future<GenerationResult> regenerate(DesignProject p, SceneSnapshot target,
+          {void Function(double)? onProgress}) =>
+      _api.regenerate(p, target, onProgress: onProgress);
 
   @override
   Future<List<DesignProject>> listProjects() => _api.listProjects();

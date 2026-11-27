@@ -78,16 +78,35 @@ class WorkspaceController extends GetxController {
   Future<void> apply() async {
     if (!dirty) return;
     final p = project.value;
-    if (p != null) {
-      try {
+    try {
+      if (p != null && service.supportsRegeneration) {
+        generating.value = true;
+        progress.value = 0;
+        progress.value = 0;
+        final result = await service.regenerate(
+          p,
+          scene.value,
+          onProgress: (value) => progress.value = value,
+        );
+        if (result.renderedImage != null) {
+          p.renderedImage = result.renderedImage;
+          p.imageUrl = result.imageUrl;
+        }
+        p.rendered = scene.value;
+        scene.refresh();
+      } else if (p != null) {
         await service.updatePalette(p, scene.value);
-      } catch (e) {
-        Get.snackbar('Could not save changes', apiErrorMessage(e),
-            snackPosition: SnackPosition.BOTTOM,
-            maxWidth: 420,
-            margin: const EdgeInsets.all(16));
-        return;
       }
+    } on PaymentRequiredException {
+      rethrow;
+    } catch (e) {
+      Get.snackbar('Could not apply changes', apiErrorMessage(e),
+          snackPosition: SnackPosition.BOTTOM,
+          maxWidth: 420,
+          margin: const EdgeInsets.all(16));
+      return;
+    } finally {
+      generating.value = false;
     }
     undoStack.add(applied.value);
     redoStack.clear();
@@ -96,8 +115,8 @@ class WorkspaceController extends GetxController {
     _persist();
     if (p != null && !p.isDemo) {
       Get.snackbar(
-        'Palette saved',
-        'Material and lighting adjustments are previews only; the API currently saves palette colors.',
+        'Design updated',
+        'The current design was regenerated with your new palette.',
         snackPosition: SnackPosition.BOTTOM,
         maxWidth: 420,
         margin: const EdgeInsets.all(16),
@@ -180,11 +199,12 @@ class WorkspaceController extends GetxController {
         roomType: req.roomType,
         style: req.style,
         mood: req.mood,
-        prompt: req.prompt,
+        prompt: res.projectPrompt ?? req.prompt,
         baseline: res.scene,
         scene: res.scene,
         originalImage: res.originalImage ?? req.image,
         renderedImage: res.renderedImage,
+        imageUrl: res.imageUrl,
         isDemo: res.isDemo,
       );
       repo.add(p);
@@ -199,7 +219,15 @@ class WorkspaceController extends GetxController {
     if (p == null) return;
     generating.value = true;
     try {
-      final r = await service.regenerate(p, scene.value);
+      final r = await service.regenerate(
+        p,
+        scene.value,
+        onProgress: (value) => progress.value = value,
+      );
+      if (r.renderedImage != null) {
+        p.renderedImage = r.renderedImage;
+        p.imageUrl = r.imageUrl;
+      }
       p.rendered = scene.value;
       scene.refresh();
       Get.snackbar('Regeneration', r.message ?? 'Updated.',

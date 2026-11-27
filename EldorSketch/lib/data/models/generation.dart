@@ -24,6 +24,7 @@ class GenerationResult {
       required this.isDemo,
       this.message,
       this.imageUrl,
+      this.projectPrompt,
       this.projectId,
       this.projectName,
       this.originalImage,
@@ -32,6 +33,7 @@ class GenerationResult {
   final bool isDemo;
   final String? message;
   final String? imageUrl;
+  final String? projectPrompt;
   final String? projectId;
   final String? projectName;
   final Uint8List? originalImage;

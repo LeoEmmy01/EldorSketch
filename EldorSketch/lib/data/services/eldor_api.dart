@@ -146,6 +146,23 @@ class EldorApi {
     }
   }
 
+  Future<Uint8List> getStylePreview(String style) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/api/v1/style-previews/${Uri.encodeComponent(style.toLowerCase())}',
+        queryParameters: const {'size': 'thumbnail'},
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final data = response.data;
+      if (data == null || data.isEmpty) {
+        throw const ApiException('The style preview returned no image.');
+      }
+      return Uint8List.fromList(data);
+    } on DioException catch (error) {
+      throw ApiException(apiErrorMessage(error));
+    }
+  }
+
   Future<List<DesignProject>> listProjects() async {
     final response = await _dio.get<List<dynamic>>('/api/v1/projects');
     final projects = <DesignProject>[];
@@ -168,6 +185,53 @@ class EldorApi {
         'accent_color': hexOf(scene.palette[2]),
       },
     );
+  }
+
+  Future<GenerationResult> regenerate(
+    DesignProject project,
+    SceneSnapshot target, {
+    void Function(double)? onProgress,
+  }) async {
+    final basePrompt = project.prompt.trim().isEmpty
+        ? 'Redesign the ${project.roomType} in ${project.style} style.'
+        : project.prompt.trim();
+    try {
+      final queued = await _dio.post<Map<String, dynamic>>(
+        '/api/v2/generations',
+        data: {
+          'project_id': project.id,
+          'prompt': basePrompt,
+          'use_latest_image': true,
+          'palette': {
+            'primary_color': hexOf(target.palette[0]),
+            'secondary_color': hexOf(target.palette[1]),
+            'accent_color': hexOf(target.palette[2]),
+          },
+        },
+      );
+      final jobId = queued.data?['job_id'] as String?;
+      if (jobId == null || jobId.isEmpty) {
+        throw const ApiException('The server did not return a generation job.');
+      }
+
+      final outputUrl = await _waitForGeneration(jobId, onProgress);
+      final image = await _downloadBytes(outputUrl);
+      onProgress?.call(1);
+      return GenerationResult(
+        scene: target,
+        isDemo: false,
+        imageUrl: outputUrl,
+        projectPrompt: basePrompt,
+        projectId: project.id,
+        projectName: project.name,
+        renderedImage: image,
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 402) {
+        throw PaymentRequiredException(apiErrorMessage(error));
+      }
+      throw ApiException(apiErrorMessage(error));
+    }
   }
 
   Future<GenerationResult> generate(GenerationRequest request,
@@ -211,10 +275,20 @@ class EldorApi {
         }
       }
 
+      final userPrompt = request.prompt.trim();
+      final prompt = [
+        if (userPrompt.isNotEmpty) userPrompt,
+        'Interior design style: ${request.style}.',
+        'Room type: ${request.roomType}.',
+        'Mood: ${request.mood}.',
+        'Budget: ${request.budget}.',
+        'Furnishing preference: ${request.furnishing}.',
+      ].join(' ');
       final projectResponse = await _dio.post<Map<String, dynamic>>(
         '/api/v1/projects',
         data: {
           'title': '${request.style} ${request.roomType}',
+          'prompt': prompt,
           if (filename != null) 'image_filename': filename,
           'room_type': request.roomType,
           'style': request.style,
@@ -229,15 +303,6 @@ class EldorApi {
         throw const ApiException('The server did not return a project ID.');
       }
 
-      final userPrompt = request.prompt.trim();
-      final prompt = [
-        if (userPrompt.isNotEmpty) userPrompt,
-        'Interior design style: ${request.style}.',
-        'Room type: ${request.roomType}.',
-        'Mood: ${request.mood}.',
-        'Budget: ${request.budget}.',
-        'Furnishing preference: ${request.furnishing}.',
-      ].join(' ');
       final queued = await _dio.post<Map<String, dynamic>>(
         '/api/v2/generations',
         data: {'project_id': projectId, 'prompt': prompt},
@@ -260,6 +325,7 @@ class EldorApi {
         scene: scene,
         isDemo: false,
         imageUrl: outputUrl,
+        projectPrompt: prompt,
         projectId: projectId,
         projectName: projectJson?['title'] as String?,
         originalImage: image,
@@ -343,6 +409,10 @@ class EldorApi {
         '/api/v1/files/${Uri.encodeComponent(filename)}?kind=uploads',
       );
     }
+    final currentImageUrl = data['current_image_url'] as String?;
+    final currentImage = currentImageUrl == null || currentImageUrl.isEmpty
+        ? null
+        : await _downloadBytes(currentImageUrl);
     return DesignProject(
       id: data['id'] as String,
       name: data['title'] as String? ?? 'Untitled design',
@@ -351,10 +421,12 @@ class EldorApi {
       roomType: data['room_type'] as String? ?? 'Living Room',
       style: data['style'] as String? ?? 'Modern',
       mood: 'Calm',
-      prompt: '',
+      prompt: data['prompt'] as String? ?? '',
       baseline: scene,
       scene: scene,
       originalImage: originalImage,
+      renderedImage: currentImage,
+      imageUrl: currentImageUrl,
       isDemo: false,
     );
   }

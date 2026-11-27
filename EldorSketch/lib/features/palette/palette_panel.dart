@@ -3,6 +3,8 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:get/get.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/widgets/app_widgets.dart';
+import '../../data/services/eldor_api.dart';
+import '../create_design/create_design_panel.dart';
 import '../workspace/workspace_controller.dart';
 
 const paletteNames = ['Primary', 'Secondary', 'Accent'];
@@ -68,7 +70,10 @@ class PalettePanel extends StatelessWidget {
               onPressed: dirty ? c.reset : null,
               icon: const Icon(Icons.refresh)),
           TintedButton(
-              label: 'Apply', primary: true, onPressed: dirty ? c.apply : null),
+              label: 'Apply',
+              primary: true,
+              onPressed:
+                  dirty ? () => _applyWithUpgradePrompt(context, c) : null),
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -87,7 +92,9 @@ class PalettePanel extends StatelessWidget {
               child: TintedButton(
                   label: 'Apply to Room',
                   primary: true,
-                  onPressed: dirty ? c.apply : null)),
+                  onPressed: dirty
+                      ? () => _applyWithUpgradePrompt(context, c)
+                      : null)),
           const SizedBox(width: 8),
           TintedButton(
               label: 'Reset',
@@ -96,9 +103,31 @@ class PalettePanel extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         const Text(
-            'The API saves palette colors as project settings; it does not recolor the generated photo.',
+            'Applying regenerates this design with the selected colors while keeping its current layout.',
             style: TextStyle(fontSize: 11, color: AppColors.muted)),
       ]);
     });
+  }
+}
+
+Future<void> _applyWithUpgradePrompt(
+  BuildContext context,
+  WorkspaceController controller,
+) async {
+  try {
+    await controller.apply();
+  } on PaymentRequiredException {
+    if (!context.mounted) return;
+    final upgraded = await showUpgradePrompt(context);
+    if (upgraded != true || !context.mounted) return;
+    try {
+      await controller.apply();
+    } on PaymentRequiredException {
+      Get.snackbar(
+        'Subscription not active',
+        'Check your payment status and try applying again.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
   }
 }
